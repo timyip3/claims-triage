@@ -1,0 +1,10 @@
+[
+  {"question": "Is a slow leak under the sink covered?", "expected_id": "home_3_1"},
+  {"question": "What is the deductible for hail damage to my house?", "expected_id": "home_4_2"},
+  {"question": "Is flood damage covered?", "expected_id": "home_3_2"},
+  {"question": "Does the policy pay for a hotel while my home is being repaired?", "expected_id": "home_2_4"},
+  {"question": "Which documents do I need for a car collision claim?", "expected_id": "auto_5_2"},
+  {"question": "Am I covered if I use my car for food delivery?", "expected_id": "auto_3_2"},
+  {"question": "Is a windshield chip repair covered?", "expected_id": "glass_2_1"},
+  {"question": "What do I pay to replace a cracked window?", "expected_id": "glass_4_2"}
+]

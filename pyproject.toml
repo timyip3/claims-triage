@@ -9,10 +9,13 @@ description = "Modular Microsoft Foundry hosted agent"
 requires-python = ">=3.11"
 dependencies = [
   "azure-ai-projects>=2.0.0,<3",
+  "azure-core>=1.37.0",
   "azure-identity>=1.19.0",
+  "azure-search-documents>=11.5.0",
   "debugpy>=1.8.0",
   "fastapi>=0.115.0",
   "pydantic-settings>=2.7.0",
+  "python-dotenv>=1.0.0",
   "uvicorn[standard]>=0.34.0",
 ]
 
