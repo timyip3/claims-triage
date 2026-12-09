@@ -1,0 +1,13 @@
+name: claims-triage
+metadata:
+  template: claims-triage
+services:
+  claims-triage:
+    project: src/claims_triage
+    host: azure.ai.agent
+    language: python
+    config:
+      deployMode: code
+      runtime: python_3_13
+      entrypoint: main.py
+
