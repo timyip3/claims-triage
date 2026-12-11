@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from claims_triage.tools.chunker import chunk_folder
+from claims_triage.tools.index_search.chunker import chunk_folder
 
 
 class ChunkTests(unittest.TestCase):

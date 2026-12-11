@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     model_deployment_name: str = "gpt-4.1-mini"
     host: str = "0.0.0.0"
     port: int = 8088
+    temperature: float = 0.0
 
 
 @lru_cache

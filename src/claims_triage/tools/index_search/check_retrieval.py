@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from claims_triage.tools.search import search
+from claims_triage.tools.index_search.policy_search_tool import search
 
 
 def main():
@@ -18,7 +18,7 @@ def main():
             f"{status}  {c['question']}\n"
             f"      expected {c['expected_id']}, got {ids}"
         )
-    print(f"\nhit@3: {hits}/{len(checks)}")
+    print(f"\nhit@5: {hits}/{len(checks)}")
 
 
 if __name__ == "__main__":
