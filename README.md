@@ -1,8 +1,8 @@
-# Claims Triage Hosted Agent
+# Gemini Claims Triage API
 
-This project aims to build a claims triage assistant as a Microsoft Foundry AI
-agent. The assistant will use retrieval-augmented generation (RAG) over sample
-insurance policy documents to help triage claims, with:
+This project provides a Gemini-powered claims triage API. It uses
+retrieval-augmented generation (RAG) over sample insurance policy documents,
+with:
 
 - Human approval required for high-risk cases.
 - Guardrails to keep recommendations grounded in policy evidence and support
@@ -30,15 +30,30 @@ Useful endpoints:
 - `GET /health`
 - `POST /chat`
 
-Configure Foundry with environment variables:
+Configure Gemini with environment variables:
 
 ```text
-AZURE_AI_PROJECT_ENDPOINT=<project-endpoint>
-AZURE_AI_MODEL_DEPLOYMENT_NAME=<model-deployment-name>
-AGENT_NAME=claims-triage
+GEMINI_API_KEY=<your-api-key>
+GEMINI_MODEL=gemini-helium
 ```
 
-Press `F5` in VS Code to start the agent with debugging enabled.
+Press `F5` in VS Code to start the API with debugging enabled.
+
+## Policy RAG
+
+Policy retrieval uses a local BM25 index built from `docs/*_policy.md`; it does
+not require Azure AI Search or a remote document store. The `/chat` route is
+handled directly by Gemini Interactions, which can call the local BM25 policy
+lookup tool. Set `GEMINI_API_KEY` in the Git-ignored `.env` file;
+`GEMINI_MODEL` defaults to `gemini-helium`. Interactions are stored by Gemini so
+the API can continue conversations with `previous_interaction_id`; retention is
+1 day on the free tier and 55 days on the paid tier.
+
+Run the retrieval checks with:
+
+```bash
+python -m claims_triage.tools.index_search.check_retrieval
+```
 
 ## Policy specification
 

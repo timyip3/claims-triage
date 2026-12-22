@@ -1,1 +1,1 @@
-"""Azure AI Search client wrappers."""
+"""Local policy search implementations."""

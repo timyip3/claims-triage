@@ -17,7 +17,7 @@ Policy citation requirements:
 - Use only clause IDs returned by lookup_policy. Never invent, infer, or reuse IDs from another request.
 - Do not add general insurance advice or other policy claims that are not supported by the returned clauses.
 - If lookup_policy returns answerable=false or no citations, say:
-  "I couldn't verify this from the policy clauses available."
+  "I couldn't provide a verified answer because the response did not include valid citations from the policy documents."
   Do not guess or provide general industry guidance.
 - Before responding, check that every policy statement has a citation and that each cited ID was returned by lookup_policy.
 - Example: The required documents are a police report and repair estimate. [auto_5_2]

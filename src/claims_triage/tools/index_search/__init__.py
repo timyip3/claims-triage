@@ -1,1 +1,1 @@
-"""Azure AI Search indexing and retrieval tools."""
+"""Local policy keyword retrieval tools."""

@@ -25,10 +25,10 @@ agent = create_agent(settings)
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
     try:
-        await agent.foundry.start()
+        await agent.gemini.start()
         yield
     finally:
-        await agent.foundry.close()
+        await agent.gemini.close()
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)

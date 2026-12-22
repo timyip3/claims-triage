@@ -2,8 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from claims_triage.config import Settings
-from claims_triage.services.foundry import FoundryAgentService
-from claims_triage.tools.example import echo
+from claims_triage.services.gemini import GeminiAgentService
 
 
 @dataclass(frozen=True)
@@ -23,18 +22,18 @@ class HostedAgent:
         prompt_path = Path(__file__).parent / "prompts" / "system_prompt.txt"
         self.instructions = prompt_path.read_text(encoding="utf-8").strip()
         self.settings = settings
-        self.tools = {"echo": echo}
-        self.foundry = FoundryAgentService(settings, self.instructions)
+        self.gemini = GeminiAgentService(settings, self.instructions)
 
     async def run(self, request: AgentRequest) -> AgentResult:
-        if not self.settings.project_endpoint:
+        api_key = self.settings.gemini_api_key
+        if api_key is None or not api_key.get_secret_value().strip():
             raise NotImplementedError(
-                "Set AZURE_AI_PROJECT_ENDPOINT before sending chat requests."
+                "Set GEMINI_API_KEY before sending chat requests."
             )
 
-        response = await self.foundry.run(
+        response = await self.gemini.run(
             message=request.message,
-            conversationId=request.conversation_id,
+            conversation_id=request.conversation_id,
         )
         return AgentResult(message=response.message, conversation_id=response.conversation_id)
 
