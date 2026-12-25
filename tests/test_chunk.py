@@ -1,11 +1,9 @@
-import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "src"))
-
 from claims_triage.tools.index_search.chunker import chunk_folder
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 class ChunkTests(unittest.TestCase):

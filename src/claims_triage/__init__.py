@@ -1,2 +1,2 @@
-"""Azure AI hosted agent package."""
+"""Gemini claims triage agent package."""
 

@@ -5,10 +5,14 @@ python -m claims_triage.tools.index_search.policy_search_tool "is hail damage co
 """
 import argparse
 
-from claims_triage.services.search.bm25_search import search_policy_documents
+from claims_triage.services.search.bm25_search import (
+    available_policy_doc_ids,
+    search_policy_documents,
+)
 
 
 def lookup_policy_tool() -> dict[str, object]:
+    doc_ids = list(available_policy_doc_ids())
     return {
         "type": "function",
         "name": "lookup_policy",
@@ -23,6 +27,14 @@ def lookup_policy_tool() -> dict[str, object]:
                     "type": "string",
                     "description": "The policy question, in the user's words.",
                 },
+                "doc_id": {
+                    "type": "string",
+                    "enum": doc_ids,
+                    "description": (
+                        "Optional policy document filter when the question clearly applies "
+                        f"to a single policy ({', '.join(doc_ids)})."
+                    ),
+                },
             },
             "required": ["question"],
         },
@@ -36,7 +48,7 @@ def search(query: str, doc_id: str | None = None, top: int = 5) -> list[dict[str
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("query")
-    ap.add_argument("--doc", choices=["home", "auto", "glass"])
+    ap.add_argument("--doc", choices=list(available_policy_doc_ids()))
     args = ap.parse_args()
     for hit in search(args.query, args.doc):
         print(f"{hit['id']}  (score {hit['score']:.2f})\n  {hit['content']}\n")

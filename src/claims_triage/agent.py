@@ -1,8 +1,11 @@
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
 from claims_triage.config import Settings
 from claims_triage.services.gemini import GeminiAgentService
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,15 @@ class HostedAgent:
         response = await self.gemini.run(
             message=request.message,
             conversation_id=request.conversation_id,
+        )
+        logger.info(
+            "chat completed conversation_id=%s input_tokens=%s output_tokens=%s "
+            "total_tokens=%s latency_seconds=%.6f",
+            response.conversation_id,
+            response.input_tokens,
+            response.output_tokens,
+            response.total_tokens,
+            response.latency_seconds,
         )
         return AgentResult(message=response.message, conversation_id=response.conversation_id)
 
