@@ -1,0 +1,16 @@
+services:
+  claims-triage:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8088:8088"
+    env_file:
+      - .env
+    environment:
+      - POLICY_DOCS_DIR=/app/docs
+      - DATABASE_PATH=/app/data/triage_audit.db
+      - EMBEDDING_CACHE_PATH=/app/data/policy_embeddings.npz
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

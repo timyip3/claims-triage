@@ -1,4 +1,5 @@
 import re
+from typing import Any
 
 NOT_SURE_POLICY_MESSAGE = (
     "I'm not sure based on the available policy documents, because I couldn't "
@@ -56,7 +57,7 @@ def _extract_citations(text: str, known_prefixes: set[str]) -> tuple[set[str], s
     return bracketed, all_ids
 
 
-def validate_citations(text: str, tool_results: list[dict]) -> str | None:
+def validate_citations(text: str, tool_results: list[dict[str, Any]]) -> str | None:
     """Return an error string, or None if the reply is acceptable."""
     allowed = {c for r in tool_results for c in r.get("citations", [])}
     known_prefixes = set(DEFAULT_POLICY_PREFIXES) | {cid.split("_", 1)[0] for cid in allowed}

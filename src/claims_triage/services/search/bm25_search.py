@@ -59,7 +59,8 @@ STEMMER = snowballstemmer.stemmer("english")
 
 def tokenize(text: str) -> list[str]:
     words = [word for word in TOKEN_PATTERN.findall(text.casefold()) if word not in STOP_WORDS]
-    return STEMMER.stemWords(words)
+    stemmed: list[str] = STEMMER.stemWords(words)
+    return stemmed
 
 
 class BM25SearchIndex:

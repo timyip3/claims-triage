@@ -5,4 +5,7 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .env
+data/policy_embeddings.*
+data/*.db
+data/*.db-*
 

@@ -4,27 +4,38 @@ build-backend = "hatchling.build"
 
 [project]
 name = "claims-triage"
-version = "0.1.0"
-description = "Gemini-powered claims triage assistant"
+version = "0.2.0"
+description = "Production-grade Gemini-powered claims triage service with deterministic policy routing, hybrid RAG, observability, and automated evaluations"
 requires-python = ">=3.11"
 dependencies = [
-  "debugpy>=1.8.0",
+  "aiosqlite>=0.20.0",
   "fastapi>=0.115.0",
   "google-genai>=3.8.0",
+  "numpy>=2.0.0",
+  "opentelemetry-api>=1.29.0",
+  "opentelemetry-exporter-otlp-proto-http>=1.29.0",
+  "opentelemetry-sdk>=1.29.0",
   "pydantic-settings>=2.7.0",
   "python-dotenv>=1.0.0",
   "rank-bm25>=0.2.2",
   "snowballstemmer>=3.0.0",
+  "structlog>=24.4.0",
   "uvicorn[standard]>=0.34.0",
 ]
 
 [project.optional-dependencies]
 dev = [
+  "debugpy>=1.8.0",
   "httpx>=0.28.0",
+  "mypy>=1.14.0",
   "pytest>=8.3.0",
   "pytest-cov>=6.0.0",
   "ruff>=0.9.0",
 ]
+
+[project.scripts]
+claims-triage = "claims_triage.main:main"
+claims-triage-eval = "claims_triage.eval.runner:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/claims_triage"]
@@ -36,7 +47,15 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
+plugins = ["pydantic.mypy"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-

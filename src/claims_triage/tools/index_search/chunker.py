@@ -12,12 +12,12 @@ SECTION = re.compile(r"^## (\d+)\.\s+(.+)$")
 CLAUSE = re.compile(r"^(\d+\.\d+)\s+(.+)$")
 
 
-def chunk_policy(path) -> list[dict]:
+def chunk_policy(path: str | Path) -> list[dict[str, str]]:
     path = Path(path)
     doc_id = path.stem.replace("_policy", "")
     policy_title = ""
     section_number = section_title = ""
-    clauses = []  # each: [clause_number, section_number, section_title, [lines]]
+    clauses: list[tuple[str, str, str, list[str]]] = []
 
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
@@ -32,7 +32,7 @@ def chunk_policy(path) -> list[dict]:
             continue
         m = CLAUSE.match(line)
         if m and section_number:
-            clauses.append([m.group(1), section_number, section_title, [m.group(2)]])
+            clauses.append((m.group(1), section_number, section_title, [m.group(2)]))
             continue
         if clauses:  # continuation line of the previous clause
             clauses[-1][3].append(line)
@@ -54,8 +54,8 @@ def chunk_policy(path) -> list[dict]:
     return chunks
 
 
-def chunk_folder(folder: str) -> list[dict]:
-    chunks = []
+def chunk_folder(folder: str | Path) -> list[dict[str, str]]:
+    chunks: list[dict[str, str]] = []
     for p in sorted(Path(folder).glob("*_policy.md")):
         chunks.extend(chunk_policy(p))
     return chunks
