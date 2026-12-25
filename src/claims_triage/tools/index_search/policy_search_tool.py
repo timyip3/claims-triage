@@ -1,71 +1,59 @@
-"""Search the policy index.
+"""Search local policy clauses.
 
 Run with a query and optional --doc filter, for example:
 python -m claims_triage.tools.index_search.policy_search_tool "is hail damage covered?"
 """
 import argparse
-import os
 
-from azure.ai.projects.models import FunctionTool
-from azure.identity import DefaultAzureCredential
-from dotenv import load_dotenv
-
-from claims_triage.services.search.search_client import SearchClient
-
-INDEX_NAME = "policies"
+from claims_triage.config import get_settings
+from claims_triage.services.search.bm25_search import (
+    available_policy_doc_ids,
+    search_policy_documents,
+)
+from claims_triage.services.search.hybrid_search import search_policy_hybrid
 
 
-def search_tool() -> FunctionTool:
-    """Create a custom function tool for the policy index."""
-    return FunctionTool(
-        name="search",
-        description="Search the policy index for relevant information.",
-        parameters={
+def lookup_policy_tool() -> dict[str, object]:
+    doc_ids = list(available_policy_doc_ids())
+    return {
+        "type": "function",
+        "name": "lookup_policy",
+        "description": (
+            "Retrieve relevant insurance policy clauses for a policy question. "
+            "Use the returned clause IDs as citations; do not make coverage decisions."
+        ),
+        "parameters": {
             "type": "object",
             "properties": {
-                "query": {
+                "question": {
                     "type": "string",
-                    "description": "The search query.",
+                    "description": "The policy question, in the user's words.",
                 },
                 "doc_id": {
                     "type": "string",
+                    "enum": doc_ids,
                     "description": (
-                        "Optional document ID to filter results. "
-                        "Valid values are 'home', 'auto', or 'glass'."
+                        "Optional policy document filter when the question clearly applies "
+                        f"to a single policy ({', '.join(doc_ids)})."
                     ),
-                },
-                "top": {
-                    "type": "integer",
-                    "description": (
-                        "The number of top results to return. Default is 5."
-                    ),
-                    "default": 5,
                 },
             },
-            "required": ["query"],
+            "required": ["question"],
         },
-    )
+    }
 
 
-def search(query, doc_id=None, top=5):
-    load_dotenv()
-    credential = DefaultAzureCredential()
-    flt = f"doc_id eq '{doc_id}'" if doc_id else None
-    try:
-        with SearchClient(os.environ["AZURE_SEARCH_ENDPOINT"], INDEX_NAME, credential) as client:
-            results = client.search(query, filter=flt, top=top)
-            return [
-                {"id": r["id"], "score": r["@search.score"], "content": r["content"]}
-                for r in results
-            ]
-    finally:
-        credential.close()
+def search(query: str, doc_id: str | None = None, top: int = 5) -> list[dict[str, str | float]]:
+    settings = get_settings()
+    if settings.enable_hybrid_search:
+        return search_policy_hybrid(query, doc_id=doc_id, top=top, settings=settings)
+    return search_policy_documents(query, doc_id=doc_id, top=top)
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("query")
-    ap.add_argument("--doc", choices=["home", "auto", "glass"])
+    ap.add_argument("--doc", choices=list(available_policy_doc_ids()))
     args = ap.parse_args()
     for hit in search(args.query, args.doc):
         print(f"{hit['id']}  (score {hit['score']:.2f})\n  {hit['content']}\n")

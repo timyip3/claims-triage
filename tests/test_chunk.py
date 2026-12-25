@@ -1,11 +1,9 @@
-import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "src"))
-
 from claims_triage.tools.index_search.chunker import chunk_folder
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 class ChunkTests(unittest.TestCase):
@@ -16,7 +14,7 @@ class ChunkTests(unittest.TestCase):
     def test_ids_are_unique(self):
         self.assertEqual(len(self.by_id), len(self.chunks))
 
-    def test_ids_are_valid_azure_keys(self):
+    def test_ids_are_stable_document_identifiers(self):
         for c in self.chunks:
             self.assertRegex(c["id"], r"^[A-Za-z0-9_\-]+$")
 

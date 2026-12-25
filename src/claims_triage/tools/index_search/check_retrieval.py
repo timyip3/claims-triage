@@ -4,7 +4,7 @@ from pathlib import Path
 from claims_triage.tools.index_search.policy_search_tool import search
 
 
-def main():
+def main() -> None:
     checks = json.loads(
         Path("eval/datasets/retrieval_checks.json").read_text(encoding="utf-8")
     )

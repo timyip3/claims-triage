@@ -1,11 +1,9 @@
 # Agent Development Instructions
 
 - Keep application code inside `src/claims_triage`.
-- Use Azure Managed Identity or `DefaultAzureCredential`; never commit credentials.
-- Keep Foundry SDK integration behind `services/`.
+- Configure Gemini with `GEMINI_API_KEY` (and optional `GEMINI_MODEL`, `POLICY_DOCS_DIR`) via environment variables or a Git-ignored `.env`; never commit credentials.
+- Keep Gemini SDK integration behind `services/`.
 - Keep prompts under `prompts/` and tools under `tools/`.
-- Add focused tests for agent behavior and tool contracts.
-- Resolve deployment values from `azure.yaml` or `azd env get-values`; do not duplicate azd-managed values.
-
-If you are in VS Code, read the vscode-microsoft-foundry skill first.
+- Keep policy documents in `docs/*_policy.md` (or set `POLICY_DOCS_DIR` when running outside a repo checkout).
+- Add focused tests for agent behavior, citation validation, retrieval, and tool contracts.
 

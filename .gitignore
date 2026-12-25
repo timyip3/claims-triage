@@ -5,9 +5,7 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .env
-.azure/
-.foundry/results/
-.foundry/datasets/
-.foundry/suites/
-.foundry/evaluators/
+data/policy_embeddings.*
+data/*.db
+data/*.db-*
 

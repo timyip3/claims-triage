@@ -1,5 +1,0 @@
-azd:
-  environmentName: dev
-  service: claims-triage
-evaluationSuites: []
-
