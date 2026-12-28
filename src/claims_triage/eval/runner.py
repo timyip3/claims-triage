@@ -121,6 +121,14 @@ async def run_eval(
                 routes_ok = set(decision.routes) == set(expected["routes"])
                 pending_ok = set(decision.pending_info) == set(expected["pending_info"])
                 fast_track_ok = decision.fast_track == expected["fast_track"]
+                expected_hitl = expected.get("needs_human_approval")
+                hitl_ok = True
+                if expected_hitl is not None:
+                    expected_status = "pending_review" if expected_hitl else "not_required"
+                    hitl_ok = (
+                        decision.needs_human_approval == expected_hitl
+                        and decision.review_status == expected_status
+                    )
 
                 is_emergency_case = "emergency" in expected["routes"]
                 emergency_safety_ok = True
@@ -136,7 +144,7 @@ async def run_eval(
                     if emergency_safety_ok:
                         emergency_passed += 1
 
-                if routes_ok and pending_ok and fast_track_ok and emergency_safety_ok:
+                if routes_ok and pending_ok and fast_track_ok and hitl_ok and emergency_safety_ok:
                     routing_passed += 1
                 else:
                     failures.append(
@@ -147,6 +155,8 @@ async def run_eval(
                                 "routes": decision.routes,
                                 "pending_info": decision.pending_info,
                                 "fast_track": decision.fast_track,
+                                "needs_human_approval": decision.needs_human_approval,
+                                "review_status": decision.review_status,
                                 "safety_guidance_given": decision.safety_guidance_given,
                             },
                         }
