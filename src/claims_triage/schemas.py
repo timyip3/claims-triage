@@ -1,6 +1,6 @@
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 ClaimType = Literal["glass", "property", "vehicle", "injury", "unknown"]
 RouteName = Literal[
@@ -12,6 +12,14 @@ RouteName = Literal[
     "adjuster_review",
 ]
 DocumentType = Literal["photos", "repair_estimate", "police_report", "medical_note"]
+ReviewStatus = Literal[
+    "not_required",
+    "pending_review",
+    "approved",
+    "overridden",
+    "escalated",
+]
+ReviewAction = Literal["approve", "override", "escalate"]
 
 
 class TriggeringFact(BaseModel):
@@ -93,6 +101,49 @@ class TriageDecision(BaseModel):
     output_tokens: int | None = None
     total_tokens: int | None = None
     estimated_cost_usd: float | None = None
+    review_status: ReviewStatus = "not_required"
+    original_routes: list[RouteName] | None = None
+    reviewed_by: str | None = None
+    reviewed_at: str | None = None
+    review_notes: str | None = None
+    sla_deadline_at: str | None = None
+    review_latency_seconds: float | None = None
+
+
+class ReviewRequest(BaseModel):
+    """Human-in-the-loop review submission payload."""
+
+    action: ReviewAction
+    reviewer_id: str
+    notes: str | None = None
+    routes: list[RouteName] | None = None
+
+    @field_validator("reviewer_id")
+    @classmethod
+    def validate_reviewer_id(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("reviewer_id must not be blank.")
+        return stripped
+
+    @field_validator("notes")
+    @classmethod
+    def validate_notes(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped or None
+
+    @model_validator(mode="after")
+    def validate_action_requirements(self) -> "ReviewRequest":
+        if self.action == "override":
+            if not self.routes:
+                raise ValueError("override action requires a non-empty routes list.")
+            if not self.notes:
+                raise ValueError("override action requires non-empty notes.")
+        elif self.action == "escalate" and not self.notes:
+            raise ValueError("escalate action requires non-empty notes.")
+        return self
 
 
 class TriageStreamEvent(BaseModel):

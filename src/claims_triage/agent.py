@@ -2,12 +2,13 @@ import asyncio
 import uuid
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from time import perf_counter
 from typing import Any, Literal, cast
 
 from claims_triage.config import Settings
-from claims_triage.schemas import TriageDecision, TriageStreamEvent
+from claims_triage.schemas import ReviewStatus, TriageDecision, TriageStreamEvent
 from claims_triage.services.audit_store import AuditStore
 from claims_triage.services.gemini import GeminiAgentService
 from claims_triage.services.llm_protocol import EventCallback, LLMProvider, MockLLMService
@@ -113,6 +114,14 @@ class HostedAgent:
             total_tokens = meta.get("total_tokens")
             cost_usd = estimate_cost_usd(in_tokens, out_tokens, self.settings)
             total_latency = round(perf_counter() - started_at, 6)
+            review_status: ReviewStatus = (
+                "pending_review" if routing.needs_human_approval else "not_required"
+            )
+            sla_deadline_at: str | None = None
+            if "emergency" in routing.routes:
+                sla_deadline_at = (
+                    datetime.now(UTC) + timedelta(minutes=self.settings.emergency_ack_minutes)
+                ).isoformat()
 
             decision = TriageDecision(
                 trace_id=trace_id,
@@ -133,6 +142,8 @@ class HostedAgent:
                 output_tokens=out_tokens,
                 total_tokens=total_tokens,
                 estimated_cost_usd=cost_usd,
+                review_status=review_status,
+                sla_deadline_at=sla_deadline_at,
             )
 
             with tracer.start_as_current_span("audit.save"):

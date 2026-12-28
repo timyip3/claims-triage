@@ -32,12 +32,11 @@ class SlidingWindowRateLimiter:
         bucket.append(now)
 
 
-def verify_api_key(
-    settings: Settings,
-    x_api_key: str | None = Header(default=None),
-    authorization: str | None = Header(default=None),
+def _check_secret(
+    expected: str,
+    x_api_key: str | None,
+    authorization: str | None,
 ) -> None:
-    expected = settings.api_key.get_secret_value().strip() if settings.api_key else ""
     if not expected:
         return
 
@@ -47,6 +46,34 @@ def verify_api_key(
 
     if not provided or not secrets.compare_digest(provided, expected):
         raise HTTPException(status_code=401, detail="Invalid or missing API key.")
+
+
+def verify_api_key(
+    settings: Settings,
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+) -> None:
+    expected = settings.api_key.get_secret_value().strip() if settings.api_key else ""
+    _check_secret(expected, x_api_key=x_api_key, authorization=authorization)
+
+
+def verify_reviewer_key(
+    settings: Settings,
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+) -> None:
+    """Authenticate reviewer endpoints using reviewer_api_key, falling back to api_key."""
+    reviewer_secret = (
+        settings.reviewer_api_key.get_secret_value().strip()
+        if settings.reviewer_api_key
+        else ""
+    )
+    fallback_secret = settings.api_key.get_secret_value().strip() if settings.api_key else ""
+    _check_secret(
+        reviewer_secret or fallback_secret,
+        x_api_key=x_api_key,
+        authorization=authorization,
+    )
 
 
 def check_rate_limit(request: Request, limiter: SlidingWindowRateLimiter) -> None:

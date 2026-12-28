@@ -1,7 +1,7 @@
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
@@ -10,8 +10,18 @@ from pydantic import BaseModel, field_validator
 
 from claims_triage.agent import AgentRequest, HostedAgent, create_agent
 from claims_triage.config import Settings, get_settings
-from claims_triage.schemas import TriageDecision
-from claims_triage.security import SlidingWindowRateLimiter, check_rate_limit, verify_api_key
+from claims_triage.schemas import ReviewRequest, ReviewStatus, RouteName, TriageDecision
+from claims_triage.security import (
+    SlidingWindowRateLimiter,
+    check_rate_limit,
+    verify_api_key,
+    verify_reviewer_key,
+)
+from claims_triage.services.audit_store import (
+    ReviewAlreadyCompletedError,
+    ReviewNotFoundError,
+    ReviewNotRequiredError,
+)
 from claims_triage.services.observability import configure_observability, get_logger
 from claims_triage.services.search.bm25_search import warm_policy_index
 from claims_triage.services.search.hybrid_search import warm_hybrid_policy_index
@@ -58,6 +68,12 @@ def create_app(
         authorization: str | None = Header(default=None),
     ) -> None:
         verify_api_key(app_settings, x_api_key=x_api_key, authorization=authorization)
+
+    def _reviewer_auth_dependency(
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> None:
+        verify_reviewer_key(app_settings, x_api_key=x_api_key, authorization=authorization)
 
     def _rate_limit_dependency(request: Request) -> None:
         check_rate_limit(request, limiter)
@@ -182,6 +198,48 @@ def create_app(
         if run is None:
             raise HTTPException(status_code=404, detail="Triage run not found.")
         return run
+
+    @application.get(
+        "/reviews",
+        dependencies=[Depends(_reviewer_auth_dependency)],
+    )
+    async def list_reviews(
+        status: Annotated[ReviewStatus | Literal["all"], Query()] = "pending_review",
+        route: Annotated[RouteName | None, Query()] = None,
+        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    ) -> list[dict[str, Any]]:
+        status_filter: ReviewStatus | None = None if status == "all" else status
+        return await app_agent.audit_store.list_reviews(
+            status=status_filter,
+            route=route,
+            limit=limit,
+        )
+
+    @application.post(
+        "/runs/{trace_id}/review",
+        dependencies=[Depends(_reviewer_auth_dependency)],
+    )
+    async def submit_review(trace_id: str, request: ReviewRequest) -> dict[str, Any]:
+        try:
+            updated = await app_agent.audit_store.submit_review(trace_id, request)
+        except ReviewNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ReviewNotRequiredError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except ReviewAlreadyCompletedError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+        logger.info(
+            "triage_review_submitted",
+            trace_id=trace_id,
+            action=request.action,
+            review_status=updated["review_status"],
+            reviewer_id=request.reviewer_id,
+            routes=updated["routes"],
+            sla_breached=updated["sla_breached"],
+            review_latency_seconds=updated["review_latency_seconds"],
+        )
+        return updated
 
     return application
 

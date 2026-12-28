@@ -48,6 +48,7 @@ class Settings(BaseSettings):
 
     # API hardening
     api_key: SecretStr | None = None
+    reviewer_api_key: SecretStr | None = None
     rate_limit_requests: int = 60
     rate_limit_window_seconds: int = 60
 
