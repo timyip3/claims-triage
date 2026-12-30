@@ -94,6 +94,11 @@ class PolicyRoutingEngine:
             if not routes:
                 routes.append("pending_info")
 
+        # Security: mid-claim prompt injection flagged by LLM
+        if facts.prompt_injection_detected:
+            rules_triggered.append("PROMPT_INJECTION_DETECTED")
+            needs_human_approval = True
+
         # Rule 2: Low-dollar fast track
         has_any_injury = (
             facts.severe_injury or facts.non_severe_injury or facts.claim_type == "injury"
@@ -101,6 +106,7 @@ class PolicyRoutingEngine:
         fast_track_eligible = (
             not routes
             and not pending_info
+            and not facts.prompt_injection_detected
             and not has_any_injury
             and facts.estimated_amount is not None
             and facts.estimated_amount < self.settings.fast_track_cap
@@ -110,6 +116,9 @@ class PolicyRoutingEngine:
         if fast_track_eligible:
             routes.append("fast_track")
             rules_triggered.append("2")
+
+        if facts.prompt_injection_detected and "adjuster_review" not in routes:
+            routes.append("adjuster_review")
 
         # Default fallback route
         if not routes:

@@ -11,6 +11,11 @@ from claims_triage.config import Settings
 from claims_triage.schemas import ReviewStatus, TriageDecision, TriageStreamEvent
 from claims_triage.services.audit_store import AuditStore
 from claims_triage.services.gemini import GeminiAgentService
+from claims_triage.services.guardrails import (
+    GuardrailResult,
+    GuardrailViolationError,
+    apply_input_guardrails,
+)
 from claims_triage.services.llm_protocol import EventCallback, LLMProvider, MockLLMService
 from claims_triage.services.observability import (
     bind_trace_id,
@@ -72,29 +77,61 @@ class HostedAgent:
             "latency_seconds": getattr(meta, "latency_seconds", 0.0),
         }
 
+    def prepare_request(self, request: AgentRequest) -> GuardrailResult:
+        """Validate, screen for prompt injection, and mask PII on an incoming request."""
+        try:
+            result = apply_input_guardrails(
+                message=request.message,
+                conversation_id=request.conversation_id,
+                settings=self.settings,
+            )
+        except GuardrailViolationError as exc:
+            logger.warning(
+                "guardrail_blocked",
+                code=exc.code,
+                status_code=exc.status_code,
+            )
+            raise
+
+        if result.pii_redacted:
+            logger.info("pii_masked", categories=list(result.pii_redacted))
+        return result
+
     async def _execute(
         self,
         request: AgentRequest,
         trace_id: str,
         event_callback: EventCallback | None = None,
+        prepared: GuardrailResult | None = None,
     ) -> TriageDecision:
         self._validate_api_key()
+        guardrail_result = prepared or self.prepare_request(request)
         started_at = perf_counter()
 
         with tracer.start_as_current_span("triage.run") as span:
             span.set_attribute("triage.trace_id", trace_id)
             span.set_attribute("triage.llm_mode", self.settings.llm_mode)
+            if guardrail_result.pii_redacted:
+                span.set_attribute(
+                    "guardrail.pii_redacted", list(guardrail_result.pii_redacted)
+                )
 
             with tracer.start_as_current_span("llm.extract_facts"):
                 facts, raw_meta = await self.gemini.extract_facts(
-                    message=request.message,
-                    conversation_id=request.conversation_id,
+                    message=guardrail_result.message,
+                    conversation_id=guardrail_result.conversation_id,
                     event_callback=event_callback,
                 )
 
+            if facts.prompt_injection_detected:
+                span.set_attribute("guardrail.prompt_injection_flagged", True)
+                logger.warning("prompt_injection_flagged_by_llm")
+
             meta = self._extract_meta(raw_meta)
             with tracer.start_as_current_span("policy.route"):
-                routing = self.routing_engine.evaluate(facts, raw_message=request.message)
+                routing = self.routing_engine.evaluate(
+                    facts, raw_message=guardrail_result.message
+                )
 
             if event_callback is not None:
                 res = event_callback(
@@ -147,7 +184,7 @@ class HostedAgent:
             )
 
             with tracer.start_as_current_span("audit.save"):
-                await self.audit_store.save_run(decision, request.message)
+                await self.audit_store.save_run(decision, guardrail_result.message)
 
             logger.info(
                 "triage_completed",
@@ -162,12 +199,20 @@ class HostedAgent:
             )
             return decision
 
-    async def run(self, request: AgentRequest) -> TriageDecision:
+    async def run(
+        self,
+        request: AgentRequest,
+        prepared: GuardrailResult | None = None,
+    ) -> TriageDecision:
         trace_id = uuid.uuid4().hex
         with bind_trace_id(trace_id):
-            return await self._execute(request, trace_id=trace_id)
+            return await self._execute(request, trace_id=trace_id, prepared=prepared)
 
-    async def stream(self, request: AgentRequest) -> AsyncGenerator[TriageStreamEvent, None]:
+    async def stream(
+        self,
+        request: AgentRequest,
+        prepared: GuardrailResult | None = None,
+    ) -> AsyncGenerator[TriageStreamEvent, None]:
         trace_id = uuid.uuid4().hex
         queue: asyncio.Queue[TriageStreamEvent | None] = asyncio.Queue()
 
@@ -200,6 +245,7 @@ class HostedAgent:
                         request,
                         trace_id=trace_id,
                         event_callback=_emit,
+                        prepared=prepared,
                     )
                     await _emit("completed", decision.model_dump())
                 except Exception as exc:

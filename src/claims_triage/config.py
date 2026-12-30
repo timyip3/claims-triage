@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     rate_limit_requests: int = 60
     rate_limit_window_seconds: int = 60
 
+    # Guardrails
+    max_message_length: int = 4000
+    max_conversation_id_length: int = 128
+    enable_pii_masking: bool = True
+    enable_prompt_injection_guard: bool = True
+
     host: str = "0.0.0.0"
     port: int = 8088
 

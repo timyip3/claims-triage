@@ -22,6 +22,7 @@ from claims_triage.services.audit_store import (
     ReviewNotFoundError,
     ReviewNotRequiredError,
 )
+from claims_triage.services.guardrails import GuardrailViolationError
 from claims_triage.services.observability import configure_observability, get_logger
 from claims_triage.services.search.bm25_search import warm_policy_index
 from claims_triage.services.search.hybrid_search import warm_hybrid_policy_index
@@ -140,10 +141,13 @@ def create_app(
         dependencies=[Depends(_auth_dependency), Depends(_rate_limit_dependency)],
     )
     async def chat(request: ChatRequest) -> TriageDecision:
+        agent_request = AgentRequest(
+            message=request.message, conversation_id=request.conversation_id
+        )
         try:
-            return await app_agent.run(
-                AgentRequest(message=request.message, conversation_id=request.conversation_id)
-            )
+            return await app_agent.run(agent_request)
+        except GuardrailViolationError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
         except NotImplementedError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except APIError as exc:
@@ -174,10 +178,20 @@ def create_app(
         dependencies=[Depends(_auth_dependency), Depends(_rate_limit_dependency)],
     )
     async def chat_stream(request: ChatRequest) -> StreamingResponse:
+        agent_request = AgentRequest(
+            message=request.message, conversation_id=request.conversation_id
+        )
+        try:
+            prepared = app_agent.prepare_request(agent_request)
+        except GuardrailViolationError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
         async def event_generator() -> AsyncGenerator[str, None]:
-            async for event in app_agent.stream(
-                AgentRequest(message=request.message, conversation_id=request.conversation_id)
-            ):
+            sanitized_request = AgentRequest(
+                message=prepared.message,
+                conversation_id=prepared.conversation_id,
+            )
+            async for event in app_agent.stream(sanitized_request):
                 yield f"event: {event.event}\ndata: {event.model_dump_json()}\n\n"
 
         return StreamingResponse(event_generator(), media_type="text/event-stream")
