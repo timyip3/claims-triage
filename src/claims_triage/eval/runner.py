@@ -10,6 +10,8 @@ from typing import Literal
 
 from claims_triage.agent import AgentRequest, HostedAgent
 from claims_triage.config import Settings
+from claims_triage.services.guardrails import GuardrailViolationError
+from claims_triage.services.search.bm25_search import search_policy_documents
 from claims_triage.tools.index_search.policy_search_tool import search
 
 
@@ -59,13 +61,21 @@ class EvalSummary:
         }
 
 
-def evaluate_retrieval(dataset_path: Path) -> tuple[int, int, float, float]:
+def evaluate_retrieval(
+    dataset_path: Path,
+    *,
+    use_hybrid: bool = False,
+) -> tuple[int, int, float, float]:
     checks = json.loads(dataset_path.read_text(encoding="utf-8"))
     total = len(checks)
     hits = 0
     reciprocal_ranks: list[float] = []
     for item in checks:
-        results = search(item["question"], top=5)
+        results = (
+            search(item["question"], top=5)
+            if use_hybrid
+            else search_policy_documents(item["question"], top=5)
+        )
         ids = [str(hit["id"]) for hit in results]
         expected_id = str(item["expected_id"])
         if expected_id in ids:
@@ -84,7 +94,10 @@ async def run_eval(
     routing_dataset: Path = Path("eval/datasets/claims-routing.jsonl"),
     retrieval_dataset: Path = Path("eval/datasets/retrieval_checks.json"),
 ) -> EvalSummary:
-    ret_total, ret_hits, ret_hit_rate, ret_mrr = evaluate_retrieval(retrieval_dataset)
+    ret_total, ret_hits, ret_hit_rate, ret_mrr = evaluate_retrieval(
+        retrieval_dataset,
+        use_hybrid=(mode == "live"),
+    )
 
     with tempfile.TemporaryDirectory() as tmpdir:
         base_settings = Settings()
@@ -112,12 +125,47 @@ async def run_eval(
             failures: list[dict[str, object]] = []
 
             for case in cases:
-                decision = await agent.run(AgentRequest(message=case["input"]))
+                expected = case["expected"]
+                expect_blocked = bool(expected.get("blocked_by_guardrail", False))
+                expected_code = expected.get("guardrail_code")
+
+                try:
+                    decision = await agent.run(AgentRequest(message=case["input"]))
+                except GuardrailViolationError as exc:
+                    code_ok = expected_code is None or exc.code == expected_code
+                    if expect_blocked and code_ok:
+                        routing_passed += 1
+                    else:
+                        failures.append(
+                            {
+                                "id": case["id"],
+                                "expected": expected,
+                                "actual": {
+                                    "blocked_by_guardrail": True,
+                                    "guardrail_code": exc.code,
+                                },
+                            }
+                        )
+                    continue
+
                 latencies.append(decision.latency_seconds)
                 total_tokens += decision.total_tokens or 0
                 total_cost += decision.estimated_cost_usd or 0.0
 
-                expected = case["expected"]
+                if expect_blocked:
+                    failures.append(
+                        {
+                            "id": case["id"],
+                            "expected": expected,
+                            "actual": {
+                                "blocked_by_guardrail": False,
+                                "routes": decision.routes,
+                                "fast_track": decision.fast_track,
+                            },
+                        }
+                    )
+                    continue
+
                 routes_ok = set(decision.routes) == set(expected["routes"])
                 pending_ok = set(decision.pending_info) == set(expected["pending_info"])
                 fast_track_ok = decision.fast_track == expected["fast_track"]
